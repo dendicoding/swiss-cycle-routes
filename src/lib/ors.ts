@@ -52,7 +52,7 @@ export async function getRoute(
   const elevationProfile: ORSRoute['elevationProfile'] = coords.map((c, i) => {
     if (i > 0) {
       const prev = coords[i - 1];
-      cumulDist += haversine(prev[1], prev[0], c[1], c[0]);
+      cumulDist += haversine(prev[0], prev[1], c[0], c[1]);
     }
     return { distance: cumulDist, elevation: c[2] || 0 };
   });
