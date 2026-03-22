@@ -58,7 +58,7 @@ export async function getRoute(
   });
 
   return {
-    coordinates: coords.map(c => [c[1], c[0]]), // [lat, lng] for Leaflet
+    coordinates: coords.map(c => [c[0], c[1]]), // [lat, lng] for Leaflet
     distance: route.summary.distance,
     duration: route.summary.duration,
     ascent: route.summary.ascent || 0,
