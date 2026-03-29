@@ -3,31 +3,41 @@ import CycleMap from '@/components/CycleMap';
 import RouteSidebar from '@/components/RouteSidebar';
 import type { ORSRoute } from '@/lib/ors';
 import type { POI } from '@/lib/overpass';
+import type { RoutePoint } from '@/lib/types';
 
 export default function Index() {
   const [route, setRoute] = useState<ORSRoute | null>(null);
   const [pois, setPois] = useState<POI[]>([]);
   const [visiblePOIs, setVisiblePOIs] = useState<Set<string>>(new Set(['picnic', 'hotel', 'viewpoint']));
-  const [startMarker, setStartMarker] = useState<[number, number] | null>(null);
-  const [endMarker, setEndMarker] = useState<[number, number] | null>(null);
+  const [startPoint, setStartPoint] = useState<RoutePoint | null>(null);
+  const [endPoint, setEndPoint] = useState<RoutePoint | null>(null);
   const [startInput, setStartInput] = useState('');
   const [endInput, setEndInput] = useState('');
-  const [clickMode, setClickMode] = useState<'start' | 'end'>('start');
+
+  const handleStartPointChange = useCallback((p: RoutePoint | null) => {
+    setStartPoint(p);
+    setStartInput(p?.label ?? '');
+  }, []);
+
+  const handleEndPointChange = useCallback((p: RoutePoint | null) => {
+    setEndPoint(p);
+    setEndInput(p?.label ?? '');
+  }, []);
 
   const handleMapClick = useCallback((latlng: { lat: number; lng: number }) => {
-    const pos: [number, number] = [latlng.lat, latlng.lng];
     const label = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
+    const point: RoutePoint = { lat: latlng.lat, lng: latlng.lng, label };
 
-    if (clickMode === 'start' || (!startMarker && !endMarker)) {
-      setStartMarker(pos);
-      setStartInput(label);
-      setClickMode('end');
+    if (!startPoint) {
+      handleStartPointChange(point);
+    } else if (!endPoint) {
+      handleEndPointChange(point);
     } else {
-      setEndMarker(pos);
-      setEndInput(label);
-      setClickMode('start');
+      // Both set — start a new cycle: new start, clear end
+      handleStartPointChange(point);
+      handleEndPointChange(null);
     }
-  }, [clickMode, startMarker, endMarker]);
+  }, [startPoint, endPoint, handleStartPointChange, handleEndPointChange]);
 
   return (
     <div className="flex h-screen w-full overflow-hidden">
@@ -38,8 +48,10 @@ export default function Index() {
         onRouteChange={setRoute}
         onPOIsChange={setPois}
         onVisiblePOIsChange={setVisiblePOIs}
-        onStartChange={setStartMarker}
-        onEndChange={setEndMarker}
+        startPoint={startPoint}
+        endPoint={endPoint}
+        onStartPointChange={handleStartPointChange}
+        onEndPointChange={handleEndPointChange}
         startInput={startInput}
         endInput={endInput}
         onStartInputChange={setStartInput}
@@ -51,8 +63,8 @@ export default function Index() {
           pois={pois}
           visiblePOIs={visiblePOIs}
           onMapClick={handleMapClick}
-          startMarker={startMarker}
-          endMarker={endMarker}
+          startMarker={startPoint ? [startPoint.lat, startPoint.lng] : null}
+          endMarker={endPoint ? [endPoint.lat, endPoint.lng] : null}
         />
       </div>
     </div>

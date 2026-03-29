@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { geocode, type GeoResult } from '@/lib/geocode';
 import { getRoute, type ORSRoute } from '@/lib/ors';
 import { fetchPOIsAlongRoute, type POI } from '@/lib/overpass';
+import type { RoutePoint } from '@/lib/types';
 import ElevationChart from './ElevationChart';
 
 interface Props {
@@ -16,8 +17,10 @@ interface Props {
   onRouteChange: (route: ORSRoute | null) => void;
   onPOIsChange: (pois: POI[]) => void;
   onVisiblePOIsChange: (types: Set<string>) => void;
-  onStartChange: (latlng: [number, number] | null) => void;
-  onEndChange: (latlng: [number, number] | null) => void;
+  startPoint: RoutePoint | null;
+  endPoint: RoutePoint | null;
+  onStartPointChange: (point: RoutePoint | null) => void;
+  onEndPointChange: (point: RoutePoint | null) => void;
   startInput: string;
   endInput: string;
   onStartInputChange: (v: string) => void;
@@ -42,15 +45,13 @@ export default function RouteSidebar(props: Props) {
   const {
     route, pois, visiblePOIs,
     onRouteChange, onPOIsChange, onVisiblePOIsChange,
-    onStartChange, onEndChange,
+    startPoint, endPoint, onStartPointChange, onEndPointChange,
     startInput, endInput, onStartInputChange, onEndInputChange,
   } = props;
 
   const [loading, setLoading] = useState(false);
   const [startResults, setStartResults] = useState<GeoResult[]>([]);
   const [endResults, setEndResults] = useState<GeoResult[]>([]);
-  const [selectedStart, setSelectedStart] = useState<GeoResult | null>(null);
-  const [selectedEnd, setSelectedEnd] = useState<GeoResult | null>(null);
   const debounceRef = useRef<Record<string, NodeJS.Timeout>>({});
 
   const debouncedGeocode = useCallback((query: string, field: 'start' | 'end') => {
@@ -66,30 +67,29 @@ export default function RouteSidebar(props: Props) {
   }, []);
 
   const selectLocation = (result: GeoResult, field: 'start' | 'end') => {
-    const shortName = result.display_name.split(',').slice(0, 2).join(',');
+    const label = result.display_name.split(',').slice(0, 2).join(',');
+    const point: RoutePoint = { lat: result.lat, lng: result.lon, label };
     if (field === 'start') {
-      setSelectedStart(result);
-      onStartInputChange(shortName);
+      onStartPointChange(point);
+      onStartInputChange(label);
       setStartResults([]);
-      onStartChange([result.lat, result.lon]);
     } else {
-      setSelectedEnd(result);
-      onEndInputChange(shortName);
+      onEndPointChange(point);
+      onEndInputChange(label);
       setEndResults([]);
-      onEndChange([result.lat, result.lon]);
     }
   };
 
   const handleSearch = async () => {
-    if (!selectedStart || !selectedEnd) {
-      toast.error('Seleziona partenza e arrivo dalla lista');
+    if (!startPoint || !endPoint) {
+      toast.error('Seleziona partenza e arrivo (cerca o clicca sulla mappa)');
       return;
     }
     setLoading(true);
     try {
       const r = await getRoute(
-        [selectedStart.lon, selectedStart.lat],
-        [selectedEnd.lon, selectedEnd.lat]
+        [startPoint.lng, startPoint.lat],
+        [endPoint.lng, endPoint.lat]
       );
       onRouteChange(r);
       toast.success('Percorso trovato!');

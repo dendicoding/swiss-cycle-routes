@@ -16,29 +16,33 @@ export async function fetchPOIsAlongRoute(
 ): Promise<POI[]> {
   if (coordinates.length === 0 || types.length === 0) return [];
 
-  // Sample points along route every ~5km to build search area
   const samplePoints = sampleRoute(coordinates, 20);
-  
-  // Build union of around queries
-  const filters = types.map(t => {
-    switch (t) {
-      case 'picnic': return 'node["amenity"="picnic_site"]';
-      case 'hotel': return 'node["tourism"="hotel"]["bicycle"="yes"]\n  nwr["tourism"="hotel"]["bicycle"="yes"]';
-      case 'viewpoint': return 'node["tourism"="viewpoint"]';
+
+  // Polyline around: one filter matching within 2000m of any sample point (OR logic)
+  const around = `(around:2000,${samplePoints.map(p => `${p[0]},${p[1]}`).join(',')})`;
+  const stmt = (selector: string) => `  ${selector}${around};`;
+
+  const statements: string[] = [];
+  for (const type of types) {
+    switch (type) {
+      case 'picnic':
+        statements.push(stmt('node["amenity"="picnic_site"]'));
+        break;
+      case 'hotel':
+        statements.push(stmt('node["tourism"="hotel"]["bicycle"="yes"]'));
+        statements.push(stmt('way["tourism"="hotel"]["bicycle"="yes"]'));
+        statements.push(stmt('relation["tourism"="hotel"]["bicycle"="yes"]'));
+        break;
+      case 'viewpoint':
+        statements.push(stmt('node["tourism"="viewpoint"]'));
+        statements.push(stmt('way["tourism"="viewpoint"]'));
+        break;
     }
-  });
+  }
 
-  const arounds = samplePoints.map(p => `(around:2000,${p[0]},${p[1]})`).join('');
-  
-  const queries = filters.map(f => {
-    const lines = f.split('\n').map(l => l.trim());
-    return lines.map(l => `${l}${arounds};`).join('\n  ');
-  });
-
-  const query = `
-[out:json][timeout:15];
+  const query = `[out:json][timeout:25];
 (
-  ${queries.join('\n  ')}
+${statements.join('\n')}
 );
 out center 200;`;
 
