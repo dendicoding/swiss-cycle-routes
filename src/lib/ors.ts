@@ -23,7 +23,7 @@ export async function getRoute(
     throw new Error('Inserisci la tua ORS_API_KEY in src/lib/ors.ts — registrati gratis su openrouteservice.org');
   }
 
-  const res = await fetch(`${ORS_BASE}/v2/directions/cycling-regular`, {
+  const res = await fetch(`${ORS_BASE}/v2/directions/cycling-mountain`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -38,9 +38,10 @@ export async function getRoute(
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
+    console.error('[ORS] error response:', err);
     throw new Error(err?.error?.message || 'Percorso non trovato. Prova due punti diversi.');
   }
-
+  
   const data = await res.json();
   const route = data.routes[0];
   const geom = route.geometry;
@@ -112,3 +113,4 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+

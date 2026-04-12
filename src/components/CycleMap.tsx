@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import type { ORSRoute } from '@/lib/ors';
 import type { POI } from '@/lib/overpass';
+import type { RoutePoint } from '@/lib/types';
 
 // Fix default marker icons
 import iconUrl from 'leaflet/dist/images/marker-icon.png';
@@ -18,9 +19,9 @@ interface Props {
   route: ORSRoute | null;
   pois: POI[];
   visiblePOIs: Set<string>;
+  startPoint: RoutePoint | null;
+  endPoint: RoutePoint | null;
   onMapClick: (latlng: { lat: number; lng: number }) => void;
-  startMarker: [number, number] | null;
-  endMarker: [number, number] | null;
 }
 
 function createSvgIcon(color: string, symbol: string) {
@@ -74,7 +75,10 @@ function ClickHandler({ onClick }: { onClick: Props['onMapClick'] }) {
   return null;
 }
 
-export default function CycleMap({ route, pois, visiblePOIs, onMapClick, startMarker, endMarker }: Props) {
+export default function CycleMap({ route, pois, visiblePOIs, startPoint, endPoint, onMapClick }: Props) {
+  const startMarker = startPoint ? [startPoint.lat, startPoint.lng] as [number, number] : null;
+  const endMarker = endPoint ? [endPoint.lat, endPoint.lng] as [number, number] : null;
+
   return (
     <MapContainer
       center={SWISS_CENTER}

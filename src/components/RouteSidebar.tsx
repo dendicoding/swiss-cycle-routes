@@ -1,5 +1,5 @@
-import { useState, useCallback, useRef } from 'react';
-import { Search, MapPin, Mountain, Timer, TreePine, Hotel, Eye, Loader2, Navigation } from 'lucide-react';
+import { useState, useCallback, useRef, useEffect } from 'react';
+import { Search, MapPin, Mountain, Timer, TreePine, Hotel, Eye, Loader2, Navigation, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -10,21 +10,42 @@ import { fetchPOIsAlongRoute, type POI } from '@/lib/overpass';
 import type { RoutePoint } from '@/lib/types';
 import ElevationChart from './ElevationChart';
 
+const RECENT_KEY = 'swiss-cycle-recent-routes';
+const MAX_RECENT = 5;
+
+interface RecentRoute {
+  startPoint: RoutePoint;
+  endPoint: RoutePoint;
+}
+
+function loadRecentRoutes(): RecentRoute[] {
+  try {
+    return JSON.parse(localStorage.getItem(RECENT_KEY) ?? '[]');
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentRoute(start: RoutePoint, end: RoutePoint): RecentRoute[] {
+  const prev = loadRecentRoutes().filter(
+    r => !(r.startPoint.label === start.label && r.endPoint.label === end.label)
+  );
+  const updated = [{ startPoint: start, endPoint: end }, ...prev].slice(0, MAX_RECENT);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(updated));
+  return updated;
+}
+
 interface Props {
   route: ORSRoute | null;
   pois: POI[];
   visiblePOIs: Set<string>;
-  onRouteChange: (route: ORSRoute | null) => void;
-  onPOIsChange: (pois: POI[]) => void;
-  onVisiblePOIsChange: (types: Set<string>) => void;
   startPoint: RoutePoint | null;
   endPoint: RoutePoint | null;
-  onStartPointChange: (point: RoutePoint | null) => void;
-  onEndPointChange: (point: RoutePoint | null) => void;
-  startInput: string;
-  endInput: string;
-  onStartInputChange: (v: string) => void;
-  onEndInputChange: (v: string) => void;
+  setRoute: (route: ORSRoute | null) => void;
+  setPois: (pois: POI[]) => void;
+  setStartPoint: (point: RoutePoint | null) => void;
+  setEndPoint: (point: RoutePoint | null) => void;
+  togglePOI: (type: string) => void;
 }
 
 function StatCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: string; color: string }) {
@@ -41,18 +62,22 @@ function StatCard({ icon: Icon, label, value, color }: { icon: any; label: strin
   );
 }
 
-export default function RouteSidebar(props: Props) {
-  const {
-    route, pois, visiblePOIs,
-    onRouteChange, onPOIsChange, onVisiblePOIsChange,
-    startPoint, endPoint, onStartPointChange, onEndPointChange,
-    startInput, endInput, onStartInputChange, onEndInputChange,
-  } = props;
-
+export default function RouteSidebar({
+  route, pois, visiblePOIs,
+  startPoint, endPoint,
+  setRoute, setPois, setStartPoint, setEndPoint, togglePOI,
+}: Props) {
   const [loading, setLoading] = useState(false);
+  const [recentRoutes, setRecentRoutes] = useState<RecentRoute[]>(() => loadRecentRoutes());
+  const [startInput, setStartInput] = useState(startPoint?.label ?? '');
+  const [endInput, setEndInput] = useState(endPoint?.label ?? '');
   const [startResults, setStartResults] = useState<GeoResult[]>([]);
   const [endResults, setEndResults] = useState<GeoResult[]>([]);
   const debounceRef = useRef<Record<string, NodeJS.Timeout>>({});
+
+  // Sync inputs when points change externally (e.g. map click)
+  useEffect(() => { setStartInput(startPoint?.label ?? ''); }, [startPoint]);
+  useEffect(() => { setEndInput(endPoint?.label ?? ''); }, [endPoint]);
 
   const debouncedGeocode = useCallback((query: string, field: 'start' | 'end') => {
     if (debounceRef.current[field]) clearTimeout(debounceRef.current[field]);
@@ -70,12 +95,10 @@ export default function RouteSidebar(props: Props) {
     const label = result.display_name.split(',').slice(0, 2).join(',');
     const point: RoutePoint = { lat: result.lat, lng: result.lon, label };
     if (field === 'start') {
-      onStartPointChange(point);
-      onStartInputChange(label);
+      setStartPoint(point);
       setStartResults([]);
     } else {
-      onEndPointChange(point);
-      onEndInputChange(label);
+      setEndPoint(point);
       setEndResults([]);
     }
   };
@@ -91,28 +114,21 @@ export default function RouteSidebar(props: Props) {
         [startPoint.lng, startPoint.lat],
         [endPoint.lng, endPoint.lat]
       );
-      onRouteChange(r);
+      setRoute(r);
+      setRecentRoutes(saveRecentRoute(startPoint, endPoint));
       toast.success('Percorso trovato!');
 
-      // Fetch POIs
       const poiTypes = Array.from(visiblePOIs) as ('picnic' | 'hotel' | 'viewpoint')[];
       if (poiTypes.length > 0) {
         const foundPois = await fetchPOIsAlongRoute(r.coordinates, poiTypes);
-        onPOIsChange(foundPois);
+        setPois(foundPois);
       }
     } catch (err: any) {
       toast.error(err.message || 'Errore nel calcolo del percorso');
-      onRouteChange(null);
+      setRoute(null);
     } finally {
       setLoading(false);
     }
-  };
-
-  const togglePOI = (type: string) => {
-    const next = new Set(visiblePOIs);
-    if (next.has(type)) next.delete(type);
-    else next.add(type);
-    onVisiblePOIsChange(next);
   };
 
   const picnicCount = pois.filter(p => p.type === 'picnic').length;
@@ -144,7 +160,7 @@ export default function RouteSidebar(props: Props) {
             placeholder="Partenza (es. Berna)"
             value={startInput}
             onChange={(e) => {
-              onStartInputChange(e.target.value);
+              setStartInput(e.target.value);
               debouncedGeocode(e.target.value, 'start');
             }}
             className="pl-7 h-9 text-sm"
@@ -172,7 +188,7 @@ export default function RouteSidebar(props: Props) {
             placeholder="Arrivo (es. Zurigo)"
             value={endInput}
             onChange={(e) => {
-              onEndInputChange(e.target.value);
+              setEndInput(e.target.value);
               debouncedGeocode(e.target.value, 'end');
             }}
             className="pl-7 h-9 text-sm"
@@ -208,6 +224,26 @@ export default function RouteSidebar(props: Props) {
           Oppure clicca sulla mappa per scegliere i punti
         </p>
       </div>
+
+      {/* Recent Routes */}
+      {recentRoutes.length > 0 && (
+        <div className="p-4 border-b border-border space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+            <Clock className="h-3 w-3" /> Recenti
+          </h2>
+          {recentRoutes.map((r, i) => (
+            <button
+              key={i}
+              onClick={() => { setStartPoint(r.startPoint); setEndPoint(r.endPoint); }}
+              className="w-full text-left px-3 py-2 rounded-lg bg-secondary/50 hover:bg-secondary/80 transition-colors text-xs"
+            >
+              <span className="text-swiss-green font-medium">{r.startPoint.label}</span>
+              <span className="text-muted-foreground mx-1">→</span>
+              <span className="font-medium">{r.endPoint.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Route Stats */}
       {route && (
