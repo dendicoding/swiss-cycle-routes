@@ -8,7 +8,7 @@ export interface POI {
   lng: number;
 }
 
-const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const OVERPASS_URL = '/api/overpass';
 
 export async function fetchPOIsAlongRoute(
   coordinates: [number, number][], // [lat, lng]
