@@ -7,24 +7,29 @@ interface OverpassRequestBody {
 
 const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 
-export default async function handler(request: Request): Promise<Response> {
-  if (request.method === 'OPTIONS') {
-    return corsResponse(null, 204);
+export default async function handler(req: any, res: any): Promise<void> {
+  setCorsHeaders(res);
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
   }
 
-  if (request.method !== 'POST') {
-    return corsResponse(jsonResponse({ error: 'Method not allowed' }, 405), 405);
+  if (req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed' });
+    return;
   }
 
   try {
-    const body = (await request.json()) as OverpassRequestBody;
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body as OverpassRequestBody);
     const coordinates = Array.isArray(body.coordinates) ? body.coordinates : [];
     const types = Array.isArray(body.types)
       ? body.types.filter((type): type is PoiType => type === 'picnic' || type === 'hotel' || type === 'viewpoint')
       : [];
 
     if (coordinates.length === 0 || types.length === 0) {
-      return corsResponse(jsonResponse({ elements: [] }));
+      res.status(200).json({ elements: [] });
+      return;
     }
 
     const query = buildQuery(coordinates, types);
@@ -35,16 +40,12 @@ export default async function handler(request: Request): Promise<Response> {
     });
 
     const responseText = await upstream.text();
-    return corsResponse(
-      new Response(responseText, {
-        status: upstream.status,
-        headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
-      }),
-      upstream.status,
-    );
+    res.status(upstream.status);
+    res.setHeader('Content-Type', upstream.headers.get('Content-Type') ?? 'application/json');
+    res.send(responseText);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Errore nel proxy Overpass';
-    return corsResponse(jsonResponse({ error: message }, 500), 500);
+    res.status(500).json({ error: message });
   }
 }
 
@@ -88,25 +89,8 @@ function sampleRoute(coords: [number, number][], maxPoints: number): [number, nu
   return result;
 }
 
-function jsonResponse(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  });
-}
-
-function corsResponse(response: Response | null, status = 200): Response {
-  const headers = new Headers(response?.headers);
-  headers.set('Access-Control-Allow-Origin', '*');
-  headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  headers.set('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (!response) {
-    return new Response(null, { status, headers });
-  }
-
-  return new Response(response.body, {
-    status: response.status,
-    headers,
-  });
+function setCorsHeaders(res: any): void {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }

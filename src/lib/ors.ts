@@ -2,7 +2,7 @@
 // Get a free API key at https://openrouteservice.org/dev/#/signup
 // Set VITE_ORS_API_KEY in your .env file (see .env.example)
 
-const ORS_API_KEY = import.meta.env.VITE_ORS_API_KEY as string | undefined;
+const ORS_API_KEY = getOrsApiKey();
 
 const ORS_BASE = 'https://api.openrouteservice.org';
 
@@ -20,7 +20,7 @@ export async function getRoute(
   end: [number, number]
 ): Promise<ORSRoute> {
   if (!ORS_API_KEY) {
-    throw new Error('Inserisci la tua ORS_API_KEY in src/lib/ors.ts — registrati gratis su openrouteservice.org');
+    throw new Error('Inserisci la tua ORS_API_KEY in .env come VITE_ORS_API_KEY — registrati gratis su openrouteservice.org');
   }
 
   const res = await fetch(`${ORS_BASE}/v2/directions/cycling-mountain`, {
@@ -112,5 +112,11 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
     Math.sin(dLat / 2) ** 2 +
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getOrsApiKey(): string | undefined {
+  const runtimeKey = typeof window !== 'undefined' ? window.__ENV__?.VITE_ORS_API_KEY : undefined;
+  const buildTimeKey = import.meta.env.VITE_ORS_API_KEY;
+  return runtimeKey?.trim() || buildTimeKey?.trim();
 }
 

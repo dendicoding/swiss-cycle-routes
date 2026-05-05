@@ -127,3 +127,29 @@ Found a bug? Have an idea? Want to contribute? Pull requests are welcome. This i
 **Happy pedaling! 🚴‍♀️🚴‍♂️**
 
 *Veloland Svizzera—Your Swiss cycling adventure starts here.*
+
+## Docker
+
+Build the production image:
+```bash
+docker compose build app
+```
+
+Run the production image:
+```bash
+docker run --env-file .env -p 80:80 swissbike:latest
+```
+
+For local development with live reload (uses the host Vite dev server):
+```bash
+docker compose run --service-ports dev
+```
+
+Or start the production compose service (builds image and serves with nginx):
+```bash
+docker compose up --build app
+```
+
+If you build with Docker, keep `VITE_ORS_API_KEY` in your local `.env`; Compose now loads it as a runtime environment variable, and the container writes `/usr/share/nginx/html/env.js` on startup. On Windows PowerShell, direct `docker build` still works normally, but `docker run` needs `--env-file .env`.
+
+For direct `docker run`, pass `--env-file .env` so the container can generate `env.js` at startup.
