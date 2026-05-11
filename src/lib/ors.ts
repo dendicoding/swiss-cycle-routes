@@ -22,7 +22,7 @@ export async function getRoute(
   if (!ORS_API_KEY) {
     throw new Error('Inserisci la tua ORS_API_KEY in .env come VITE_ORS_API_KEY — registrati gratis su openrouteservice.org');
   }
-
+  
   const res = await fetch(`${ORS_BASE}/v2/directions/cycling-mountain`, {
     method: 'POST',
     headers: {
@@ -35,7 +35,7 @@ export async function getRoute(
       instructions: false,
     }),
   });
-
+  
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     console.error('[ORS] error response:', err);
@@ -46,9 +46,13 @@ export async function getRoute(
   const route = data.routes[0];
   const geom = route.geometry;
 
+  console.log('📍 Rotta ricevuta:', route);
+  console.log('📐 Distanza:', route.summary.distance, 'metri');
+  console.log('⏱️ Durata:', route.summary.duration, 'secondi');
+  
   // Decode geometry (ORS returns encoded polyline with elevation)
   const coords = decodePolyline(geom);
-
+  
   // Build elevation profile
   let cumulDist = 0;
   const elevationProfile: ORSRoute['elevationProfile'] = coords.map((c, i) => {
@@ -58,7 +62,7 @@ export async function getRoute(
     }
     return { distance: cumulDist, elevation: c[2] || 0 };
   });
-
+  
   return {
     coordinates: coords.map(c => [c[0], c[1]]), // [lat, lng] for Leaflet
     distance: route.summary.distance,
@@ -73,7 +77,7 @@ function decodePolyline(encoded: string): [number, number, number][] {
   const coords: [number, number, number][] = [];
   let index = 0;
   let lat = 0, lng = 0, alt = 0;
-
+  
   while (index < encoded.length) {
     let shift = 0, result = 0, byte: number;
     do {
@@ -82,7 +86,7 @@ function decodePolyline(encoded: string): [number, number, number][] {
       shift += 5;
     } while (byte >= 0x20);
     lat += (result & 1) ? ~(result >> 1) : (result >> 1);
-
+    
     shift = 0; result = 0;
     do {
       byte = encoded.charCodeAt(index++) - 63;
@@ -90,7 +94,7 @@ function decodePolyline(encoded: string): [number, number, number][] {
       shift += 5;
     } while (byte >= 0x20);
     lng += (result & 1) ? ~(result >> 1) : (result >> 1);
-
+    
     shift = 0; result = 0;
     do {
       byte = encoded.charCodeAt(index++) - 63;
@@ -98,7 +102,7 @@ function decodePolyline(encoded: string): [number, number, number][] {
       shift += 5;
     } while (byte >= 0x20);
     alt += (result & 1) ? ~(result >> 1) : (result >> 1);
-
+    
     coords.push([lat / 1e5, lng / 1e5, alt / 100]);
   }
   return coords;
@@ -109,8 +113,8 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
   const dLon = ((lon2 - lon1) * Math.PI) / 180;
   const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+  Math.sin(dLat / 2) ** 2 +
+  Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
