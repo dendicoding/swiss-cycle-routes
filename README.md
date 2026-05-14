@@ -153,3 +153,19 @@ docker compose up --build app
 If you build with Docker, keep `VITE_ORS_API_KEY` in your local `.env`; Compose now loads it as a runtime environment variable, and the container writes `/usr/share/nginx/html/env.js` on startup. On Windows PowerShell, direct `docker build` still works normally, but `docker run` needs `--env-file .env`.
 
 For direct `docker run`, pass `--env-file .env` so the container can generate `env.js` at startup.
+
+## Supabase
+
+To connect the app to Supabase, copy the new env values into `.env`:
+
+```bash
+VITE_SUPABASE_URL=
+VITE_SUPABASE_ANON_KEY=
+```
+
+The database schema is in [supabase/schema.sql](supabase/schema.sql). It creates:
+
+- `public.users` with `uuid`, `role`, `username`, `password_hash`, `birth_date`, `picture`, and `description`
+- `public.paths` with `uuid`, `user_uuid`, `start_coordinate`, `end_coordinate`, `date`, `picnic`, `hotel`, and `landscape`
+
+The frontend Supabase client is available in [src/lib/supabase.ts](src/lib/supabase.ts). It reads both build-time env values and the runtime `env.js` injection used by Docker.

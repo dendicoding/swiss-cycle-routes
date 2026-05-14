@@ -1,9 +1,10 @@
 import { Loader2 } from 'lucide-react';
 import type { ORSRoute } from '@/lib/ors';
+import type { RoutePoint } from '@/lib/types';
 
 interface Props {
-  startPoint: [number, number] | null;
-  endPoint: [number, number] | null;
+  startPoint: RoutePoint | null;
+  endPoint: RoutePoint | null;
   route: ORSRoute | null;
   loading: boolean;
   error: string | null;
